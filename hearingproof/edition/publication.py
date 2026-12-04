@@ -24,6 +24,10 @@ def quote(state, body):
     entry = {"id": allocate(state, "quote"), "revision_id": row["id"], "start": start,
              "end": end, "excerpt": excerpt, **editorial.responsibility(body)}
     state["quotes"][entry["id"]] = entry
+    # Freeze the evidence chain exactly as it stood when the excerpt was
+    # selected after listening.  Later recognition batches never rewrite the
+    # historical observation or revision this quote points at.
+    entry["evidence"] = quote_evidence(state, entry["id"])
     return entry
 
 
@@ -43,6 +47,8 @@ def quote_evidence(state, quote_id):
                    "start_ms": row["start_ms"], "end_ms": row["end_ms"],
                    "from": timecode(row["start_ms"]), "to": timecode(row["end_ms"])},
         "basis": {"observation_id": source["id"], "recognizer": source["recognizer"],
+                  "observation_batch_id": source.get("batch_id"),
+                  "revision_batch_id": row.get("batch_id", source.get("batch_id")),
                   "editor": row["actor"], "editor_reason": row["reason"],
                   "selector": quote_row["actor"], "selection_reason": quote_row["reason"],
                   "decisions": decisions},

@@ -317,3 +317,83 @@ dd {
     .panel, .card { border: 0; }
     article, tr { break-inside: avoid; }
 }
+
+/* Recognition batches and collision differences */
+.diff-compare {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: stretch;
+    gap: 10px;
+}
+.diff-vs {
+    align-self: center;
+    font-weight: 700;
+    color: var(--muted);
+    padding: 0 2px;
+}
+.diff-side {
+    display: grid;
+    align-content: start;
+    gap: 7px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fbfcfb;
+    min-width: 0;
+}
+.diff-side.diff-old {
+    border-left: 4px solid var(--primary);
+    background: var(--highlight);
+}
+.diff-side.diff-new {
+    border-left: 4px solid #b07a24;
+    background: #fdf8ee;
+}
+.diff-speaker {
+    font-size: 1.02rem;
+}
+.diff-card .quote {
+    font-size: 1.02rem;
+}
+.kind {
+    background: #f3e7d3;
+    color: #7a5316;
+}
+.kind.kind-speaker {
+    background: #f6e0dc;
+    color: var(--danger);
+}
+.kind.kind-segmentation {
+    background: #f3e7d3;
+    color: #7a5316;
+}
+.kind.kind-channel {
+    background: #e3ebf5;
+    color: #274a73;
+}
+.kind.kind-text {
+    background: #eceaf4;
+    color: #4a3f78;
+}
+.diff-decision {
+    border-top: 1px dashed var(--line);
+    padding-top: 10px;
+}
+.batch-card .row {
+    align-items: center;
+}
+.batch-candidate.withheld {
+    background: #f7f7f5;
+}
+#diff-queue {
+    display: grid;
+    gap: 12px;
+}
+@media (max-width: 800px) {
+    .diff-compare {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .diff-vs {
+        justify-self: center;
+    }
+}

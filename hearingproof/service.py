@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from .audio import playlists, recognition
 from .edition import drafts, publication
-from .review import assignments, dispute, editorial, terminology, worksheet
+from .review import assignments, batches, dispute, editorial, terminology, worksheet
 from .storage.ledger import Ledger, RuleError, require
 from .audio.recording import Recording
 from .storage import agenda, notebook
@@ -19,7 +19,7 @@ MAX_BODY = 512 * 1024
 
 
 class Hearing:
-    def __init__(self, database, fixtures=FIXTURES, adapter=None):
+    def __init__(self, database, fixtures=FIXTURES, adapter=None, sources=None):
         self.recording = Recording(fixtures / "northbank.wav", ("floor", "public"))
         self.adapter = adapter if adapter is not None else recognition.FixtureRecognizer(fixtures / "recognition.json")
         initial = {
@@ -27,11 +27,46 @@ class Hearing:
             "speakers": {"chair": "Chair", "witness": "Access witness", "resident": "North Bank resident"},
             "serial": 0, "run": None, "observations": {}, "revisions": {}, "successors": {},
             "disputes": {}, "quotes": {}, "editions": {},
+            "batches": {}, "diff_items": {}, "batch_serial": 0, "current_batch": None,
         }
         self.ledger = Ledger(database, initial)
+        # Bring ledgers created by the baseline build up to the batch era.
+        with self.ledger.change() as (_revision, state):
+            batches.migrate_state(state)
         _, state = self.ledger.read()
         if state["recording_sha256"] != self.recording.digest:
             raise ValueError("Database belongs to a different recording")
+        # Named recognition sources usable for replacement batches.  The
+        # "default" source is the adapter used by the legacy POST /recognize
+        # and is resolved live so swapping Hearing.adapter takes effect.
+        self.sources = {"default": self.adapter}
+        second_fixture = fixtures / "recognition-v2.json"
+        if second_fixture.exists():
+            self.sources["v2"] = recognition.FixtureRecognizer(
+                second_fixture, name="northbank-offline-v2")
+        if sources:
+            self.sources.update(sources)
+
+    def source_adapter(self, key):
+        if key == "default":
+            return self.adapter
+        adapter = self.sources.get(key)
+        if adapter is not None:
+            return adapter
+        for candidate in self.sources.values():  # also accept recognizer name
+            if getattr(candidate, "name", None) == key:
+                return candidate
+        return None
+
+    def start_and_run_batch(self, state, body):
+        source_key = body.get("source") or "default"
+        adapter = self.source_adapter(source_key)
+        if adapter is None:
+            raise RuleError(f"Unknown recognition source {source_key!r}", 404)
+        batch = batches.start_batch(state, source_key, adapter.name, body)
+        result = batches.run_batch(state, self.recording, batch["id"], adapter,
+                                   recognition.ingest_batch)
+        return 200, result, None
 
     def get(self, parts, query):
         if parts[:1] == ["workbench"]:
@@ -69,7 +104,18 @@ class Hearing:
         if parts[:1] == ["tools"]:
             return 200, requests.editorial_view(parts, state, self.recording, query), None
         if parts == ["review"]:
-            return 200, {"revision": revision, **editorial.read_review(state)}, None
+            payload = editorial.read_review(state)
+            payload.update(batches.list_batches(state))
+            return 200, {"revision": revision, **payload}, None
+        if parts == ["recognize", "sources"]:
+            return 200, {"sources": [{"key": key, "recognizer": adapter.name}
+                                     for key, adapter in self.sources.items()]}, None
+        if parts == ["recognize", "batches"]:
+            return 200, batches.list_batches(state), None
+        if len(parts) == 3 and parts[:2] == ["recognize", "batches"]:
+            return 200, batches.batch_detail(state, parts[2]), None
+        if parts == ["review", "diffs"]:
+            return 200, batches.diffs_view(state, requests.query_values(query)), None
         if parts == ["objections"]:
             return 200, {"objections": list(state["disputes"].values())}, None
         if parts == ["editions"]:
@@ -109,8 +155,36 @@ class Hearing:
                 if key == "glossary":
                     return 200, terminology.store_term(state, body, ident), None
             if parts == ["recognize"]:
+                if (body.get("new_batch") or body.get("start_batch") or body.get("replace")
+                        or body.get("batch") or body.get("source")):
+                    # A recognition request naming a replacement batch goes
+                    # through the versioned batch pipeline (start + run now).
+                    return self.start_and_run_batch(state, body)
                 result = recognition.recognize(state, self.recording, self.adapter)
+                batches.ensure_legacy_batch(state, result)
                 return 200, result, None
+            if parts == ["recognize", "batches"]:
+                source_key = body.get("source") or "default"
+                adapter = self.source_adapter(source_key)
+                if adapter is None:
+                    raise RuleError(f"Unknown recognition source {source_key!r}", 404)
+                batch = batches.start_batch(state, source_key, adapter.name, body)
+                if body.get("run"):
+                    result = batches.run_batch(state, self.recording, batch["id"], adapter,
+                                               recognition.ingest_batch)
+                    return 200, result, None
+                return 201, batch, None
+            if len(parts) == 4 and parts[:2] == ["recognize", "batches"] and parts[3] == "run":
+                batch_id = parts[2]
+                batch = require(state["batches"], batch_id, "recognition batch")
+                adapter = self.source_adapter(batch["source"])
+                if adapter is None:
+                    raise RuleError("The recognition source for this batch is not configured", 502)
+                result = batches.run_batch(state, self.recording, batch_id, adapter,
+                                          recognition.ingest_batch)
+                return 200, result, None
+            if len(parts) == 4 and parts[0] == "review" and parts[1] == "diffs" and parts[3] == "resolve":
+                return 200, batches.resolve_diff(state, parts[2], body), None
             if len(parts) == 2 and parts[0] == "review":
                 rows = editorial.edit(state, self.recording, parts[1], body)
                 return 201, {"revisions": rows}, None

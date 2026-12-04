@@ -1,0 +1,55 @@
+{
+  "duration_ms": 12000,
+  "recording_sha256": "ff5c2d0d0c01ffa494c06163b132d83edc889621a133dd4de269f13fa27240ac",
+  "channels": ["floor", "public"],
+  "observations": [
+    {
+      "start_ms": 120,
+      "end_ms": 3020,
+      "channel": "floor",
+      "speaker": "chair",
+      "text": "We are reviewing the North Bank pathway.",
+      "confidence": 0.97
+    },
+    {
+      "start_ms": 3700,
+      "end_ms": 5500,
+      "channel": "floor",
+      "speaker": "witness",
+      "text": "Open until dusk.",
+      "confidence": 0.95
+    },
+    {
+      "start_ms": 4400,
+      "end_ms": 6300,
+      "channel": "public",
+      "speaker": "resident",
+      "text": "No, until nine.",
+      "confidence": 0.94
+    },
+    {
+      "start_ms": 7300,
+      "end_ms": 10500,
+      "channel": "public",
+      "speaker": "chair",
+      "text": "The map is Exhibit 7.",
+      "confidence": 0.92
+    },
+    {
+      "start_ms": 10800,
+      "end_ms": 11800,
+      "channel": "floor",
+      "speaker": "chair",
+      "text": "Thank you, that covers the path.",
+      "confidence": 0.93
+    },
+    {
+      "start_ms": 10500,
+      "end_ms": 11900,
+      "channel": "public",
+      "speaker": "unassigned",
+      "text": "Unknown murmur",
+      "confidence": 0.38
+    }
+  ]
+}

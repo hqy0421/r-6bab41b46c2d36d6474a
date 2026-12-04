@@ -33,9 +33,12 @@ export async function reviewView(root, context) {
     const inspect = panel(element("h2", {}, "Revision"), muted("Select a transcript line."));
     const filter = choice([["all", "All active"], ["pending", "Pending"], ["accepted", "Accepted"],
         ["rejected", "Rejected"], ["history", "Editorial history"], ["withheld", "Withheld observations"]], "all");
+    const batchFilter = choice([["", "All batches"], ...(review.batches || []).map(batch => [batch.id,
+        `${batch.id} · ${batch.status}`])], "");
     const text = input("", {type: "search", placeholder: "Search text or speaker"});
     const channel = choice([["", "Either channel"], ...context.recording.channels], "");
-    const filters = grid(field("Review stage", filter), field("Channel", channel), field("Find", text, true));
+    const filters = grid(field("Review stage", filter), field("Recognition batch", batchFilter),
+        field("Channel", channel), field("Find", text, true));
     const rebuild = () => {
         const words = text.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
         const rows = filter.value === "withheld"
@@ -43,6 +46,7 @@ export async function reviewView(root, context) {
             : review.revisions.filter(record => filter.value === "history" ? !record.active :
                 record.active && (filter.value === "all" || record.status === filter.value));
         const found = rows.filter(item => {
+            if (batchFilter.value && item.batch_id !== batchFilter.value) return false;
             if (channel.value && channel.value !== item.channel) return false;
             const haystack = `${item.text} ${item.speaker} ${review.speakers[item.speaker] ?? ""}`.toLocaleLowerCase();
             return words.every(word => haystack.includes(word));
@@ -52,15 +56,26 @@ export async function reviewView(root, context) {
             ...found.map(item => cardFor(item, review, blocked, sources, inspect, context)));
     };
     filter.addEventListener("change", rebuild);
+    batchFilter.addEventListener("change", rebuild);
     channel.addEventListener("change", rebuild);
     text.addEventListener("input", rebuild);
     rebuild();
+    const focusId = (() => {
+        try { return sessionStorage.getItem("hp:focus-revision"); } catch { return null; }
+    })();
+    if (focusId) {
+        try { sessionStorage.removeItem("hp:focus-revision"); } catch { /* private mode */ }
+        const target = view.querySelector(`[data-revision-id="${CSS.escape(focusId)}"]`);
+        target?.querySelector("button")?.click();
+    }
     const recognize = action(review.run ? "Replay recognition receipt" : "Load recognition suggestions", accept(async () => {
         await api("/recognize", {});
         await context.refresh();
         notice("Recognition suggestions loaded.");
     }), {class: "primary"});
-    title(root, "Transcript review", row(recognize),
+    const diffsLink = action(`Batch differences${review.open_diffs ? ` (${review.open_diffs} open)` : ""}`,
+        () => { window.location.hash = "diffs"; }, review.open_diffs ? {class: "primary"} : {});
+    title(root, "Transcript review", row(recognize, diffsLink),
         columns(panel(element("h2", {}, "Transcript and observations"), filters, view), inspect, true));
 }
 
@@ -72,7 +87,7 @@ function cardFor(item, review, blocked, sources, inspect, context) {
             ? observationPanel(item, context)
             : revisionPanel(item, review, blocked.has(item.id), sources.get(item.source_id), context)));
     };
-    return element("article", {class: "card stack"},
+    return element("article", {class: "card stack", "data-revision-id": item.id},
         row(badge(status), element("strong", {}, review.speakers[item.speaker] || item.speaker), muted(span(item))),
         element("p", {class: "quote"}, item.text),
         row(action("Review", activate), action("Listen", () => context.play(item, item.id))));
@@ -93,6 +108,7 @@ function revisionPanel(revision, review, blocked, source, context) {
     const content = [
         row(element("h2", {}, revision.id), badge(blocked ? "Disputed" : revision.status)),
         details([["Original observation", revision.source_id], ["Parent revision", revision.parent_id || "None"],
+            ["Recognition batch", revision.batch_id || "batch-1"],
             ["Author", revision.actor || "Recognition"], ["Notes", revision.reason || ""], ["Audio", span(revision)]]),
         row(action("Listen to revision", () => context.play(revision)), action("Listen to source", () => context.play(source))),
     ];

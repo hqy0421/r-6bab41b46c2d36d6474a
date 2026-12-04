@@ -47,7 +47,8 @@ def corrected_fields(state, recording, old, body):
 
 def successor(state, old, fields, status, author):
     new = {"id": allocate(state, "rev"), **fields, "parent_id": old["id"],
-           "source_id": old["source_id"], "status": status, **author}
+           "source_id": old["source_id"], "batch_id": old.get("batch_id", "batch-1"),
+           "status": status, **author}
     state["revisions"][new["id"]] = new
     state["successors"].setdefault(old["id"], []).append(new["id"])
     return new

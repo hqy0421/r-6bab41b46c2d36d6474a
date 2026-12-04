@@ -7,7 +7,7 @@ from ..storage.ledger import RuleError
 
 ROOT = Path(__file__).resolve().parent
 CONTENT_TYPES = {".css": "text/css", ".js": "text/javascript", ".html": "text/html"}
-ASSETS = frozenset({"app.css", "app.js", "ui.js", "listen.js", "editor.js", "publish.js", "reports.js", "planning.js", "queue.js", "terms.js", "playlist.js", "worksheet.js"})
+ASSETS = frozenset({"app.css", "app.js", "ui.js", "listen.js", "editor.js", "batches.js", "publish.js", "reports.js", "planning.js", "queue.js", "terms.js", "playlist.js", "worksheet.js"})
 
 
 def resource(parts):
