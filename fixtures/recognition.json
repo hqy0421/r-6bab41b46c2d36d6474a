@@ -1,0 +1,11 @@
+{
+  "duration_ms": 12000,
+  "recording_sha256": "ff5c2d0d0c01ffa494c06163b132d83edc889621a133dd4de269f13fa27240ac",
+  "channels": ["floor", "public"],
+  "observations": [
+    {"start_ms": 100, "end_ms": 3000, "channel": "floor", "speaker": "chair", "text": "We are reviewing the North Bank path.", "confidence": 0.98},
+    {"start_ms": 3800, "end_ms": 6200, "channel": "floor", "speaker": "witness", "text": "Open until dusk no until nine.", "confidence": 0.91, "overlap": true},
+    {"start_ms": 7300, "end_ms": 10500, "channel": "public", "speaker": "resident", "text": "The map is exhibit seven.", "confidence": 0.96},
+    {"start_ms": 10500, "end_ms": 11900, "channel": "public", "speaker": "unassigned", "text": "Unknown murmur", "confidence": 0.38}
+  ]
+}
